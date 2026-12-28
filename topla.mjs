@@ -136,7 +136,7 @@ async function json(klasor, ad) {
 }
 
 function satirGecerli(x) {
-  return Array.isArray(x) && x.length === 9 && pozitif(x[0]) && typeof x[1] === 'string'
+  return Array.isArray(x) && (x.length === 9 || (x.length === 10 && x[9] === 1)) && pozitif(x[0]) && typeof x[1] === 'string'
     && x[1].trim() && pozitif(x[2]) && pozitif(x[3]) && x[2] > x[3]
     && dogal(x[4]) && dogal(x[5]) && x[5] <= 100 && dogal(x[6])
     && ([0, 1, 2].includes(x[7]) || typeof x[7] === 'string') && [0, 1, 2].includes(x[8])
@@ -287,8 +287,8 @@ export async function topla(eskiKlasor, yeniKlasor, { istek, bekleme, tarih = ne
   }
   if (!ucretli) throw Error('Ücretli oyun bulunamadı.')
   const liste = [...indirim.values()].filter(Boolean)
-  // Yetişkin oyunda görsel yerine 18+ göster.
-  for (const x of liste) if (yetiskinler.has(x[0])) x[7] = 2
+  // Yetişkin oyunun sonuna 1 ekle, sayfa kapağın köşesinde 18+ göstersin.
+  for (const x of liste) if (yetiskinler.has(x[0])) x[9] = 1
   if (!liste.length) throw Error('İndirimli oyun bulunamadı.')
   const sira = await populer(istek, bekleme)
   liste.sort((a, b) => (sira.get(a[0]) ?? 1e6) - (sira.get(b[0]) ?? 1e6) || b[6] - a[6] || a[0] - b[0])

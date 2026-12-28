@@ -150,7 +150,9 @@ test('Yetişkin oyun hangi taramada bulunursa bulunsun 18+ olarak listelenir, uy
   indirim[5].hide_discount_pct_for_compliance = true
   const sonuc = await topla('-', yol('yeni'), { istek: steam(tumu, indirim), tarih })
   assert.equal(sonuc.gecmisSayisi, 7)
-  assert.deepEqual((await json(yol('yeni'), 'ilk')).oyunlar.map(x => [x[0], x[7] === 2]).sort((a, b) => a[0] - b[0]), [[1, true], [2, true], [3, true], [7, false]])
+  assert.deepEqual((await json(yol('yeni'), 'ilk')).oyunlar.map(x => [x[0], x[9] === 1]).sort((a, b) => a[0] - b[0]), [[1, true], [2, true], [3, true], [7, false]])
+  assert.ok((await json(yol('yeni'), 'ilk')).oyunlar.every(x => x[7] === 0))
+  await topla(yol('yeni'), yol('ertesi'), { istek: steam(tumu, indirim), tarih: yarin })
 })
 
 test('Bozuk fiyatlar, gizli veya ücretsiz oyunlar ve eksik alanlar', () => {
