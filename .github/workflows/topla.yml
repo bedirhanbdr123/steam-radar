@@ -1,0 +1,53 @@
+name: Steam Radar
+on:
+  schedule:
+    - cron: '17 3,9,15,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: steam-radar-veri
+  cancel-in-progress: false
+
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Fiyatları topla ve yalnız veri dalını yenile
+        shell: bash
+        run: |
+          set -euo pipefail
+          eski=-
+          beklenen=''
+          if git ls-remote --exit-code --heads origin refs/heads/veri > /dev/null; then
+            git fetch --no-tags --depth=1 origin refs/heads/veri
+            beklenen=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+            eski="$RUNNER_TEMP/eski"
+            git worktree add --detach "$eski" "$beklenen"
+          else
+            kod=$?
+            if [ "$kod" -ne 2 ]; then exit "$kod"; fi
+          fi
+
+          yeni="$RUNNER_TEMP/yeni"
+          node topla.mjs "$eski" "$yeni"
+
+          # Ayrı bir dizin ve boş indeks kullan. Yeni commit'in ebeveyni yok.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/veri.index"
+          git read-tree --empty
+          git --work-tree="$yeni" add -f -- ilk.json 'liste-*.json' gecmis
+          agac=$(git write-tree)
+          commit=$(git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit-tree "$agac" -m 'Steam Radar fiyatları')
+          git push --force-with-lease="refs/heads/veri:$beklenen" origin "$commit:refs/heads/veri"
