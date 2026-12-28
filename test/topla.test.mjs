@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
-import { guncelle, oku, sayfa, topla } from '../topla.mjs'
+import { dolarKuru, guncelle, oku, sayfa, topla } from '../topla.mjs'
 
 const gun = i => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)
 const tarih = new Date('2026-12-27T21:00:00Z')
@@ -321,4 +321,24 @@ test('Popülerlik isteği kalıcı hata verirse çıktı yazılmaz, dolu klasör
   await kaydet(yol('.'), 'ilk', { koru: true })
   await assert.rejects(topla('-', yol('.'), { tarih, istek }), /boş/)
   assert.deepEqual(await json(yol('.'), 'ilk'), { koru: true })
+})
+
+test('Dolar kuru okunur, bozuk ya da kapalı kaynakta boş döner, önceki kur korunur', async t => {
+  const xml = (kur = '51.6504') => '<Tarih_Date Tarih="28.12.2026" Date="12/28/2026"><Currency Kod="EUR"><ForexSelling>60.1</ForexSelling></Currency>' +
+    '<Currency CrossOrder="0" Kod="USD"><ForexBuying>51.5575</ForexBuying><ForexSelling>' + kur + '</ForexSelling></Currency></Tarih_Date>'
+  const kur = { deger: 51.6504, tarih: '2026-12-28' }
+  assert.deepEqual(await dolarKuru(async () => new Response(xml())), kur)
+  t.mock.method(console, 'warn', () => {})
+  for (const istek of [async () => new Response(xml('')), async () => new Response('<html>'),
+    async () => new Response('', { status: 503 }), async () => { throw Error('ağ') }]) {
+    assert.equal(await dolarKuru(istek), null)
+  }
+  const yol = await klasor(t)
+  const istek = steam(oyunlar(2))
+  await topla('-', yol('a'), { istek, tarih, dolar: kur })
+  await topla(yol('a'), yol('b'), { istek, tarih: yarin })
+  await topla('-', yol('c'), { istek, tarih })
+  assert.deepEqual((await json(yol('a'), 'ilk')).kur, kur)
+  assert.deepEqual((await json(yol('b'), 'ilk')).kur, kur)
+  assert.equal((await json(yol('c'), 'ilk')).kur, undefined)
 })

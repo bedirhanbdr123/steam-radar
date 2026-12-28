@@ -1,6 +1,6 @@
 # Steam Radar
 
-Steam Türkiye mağazasındaki yayınlanmış oyunları günde dört kez tarar. İndirimleri listeler ve ücretli oyunların USD fiyat geçmişini tutar. Tutarlar senttir. Steam'in yetişkin içerik tanımlayıcısı 3 veya 4 olan ya da 9130 etiketini taşıyan oyunlar listede 18+ olarak işaretlenir, görselleri verilmez. Gizlenmesi gereken indirimleri listede göstermez.
+Steam Türkiye mağazasındaki yayınlanmış oyunları günde dört kez tarar. İndirimleri listeler ve ücretli oyunların USD fiyat geçmişini tutar. Tutarlar senttir. Sayfadaki TL karşılığı için Merkez Bankası'nın günlük dolar satış kurunu da kaydeder. Steam'in yetişkin içerik tanımlayıcısı 3 veya 4 olan ya da 9130 etiketini taşıyan oyunlar listede 18+ olarak işaretlenir, görselleri verilmez. Gizlenmesi gereken indirimleri listede göstermez.
 
 ## Çalıştırma
 

@@ -142,6 +142,25 @@ function satirGecerli(x) {
     && ([0, 1, 2].includes(x[7]) || typeof x[7] === 'string') && [0, 1, 2].includes(x[8])
 }
 
+const kurGecerli = k => typeof k?.deger === 'number' && k.deger > 1 && k.deger < 100000 && gunGecerli(k.tarih)
+
+// Merkez Bankası'nın günlük dolar satış kuru. Alınamazsa önceki kur kalır, tarama durmaz.
+export async function dolarKuru(istek = fetch) {
+  try {
+    const cevap = await istek('https://www.tcmb.gov.tr/kurlar/today.xml', { signal: AbortSignal.timeout(15000) })
+    if (!cevap.ok) throw Error('HTTP ' + cevap.status)
+    const xml = await cevap.text()
+    const usd = xml.match(/<Currency[^>]*\bKod="USD"[\s\S]*?<\/Currency>/)?.[0]
+    const [, gun, ay, yil] = xml.match(/<Tarih_Date[^>]*\bTarih="(\d\d)\.(\d\d)\.(\d{4})"/)
+    const kur = { deger: Number(usd.match(/<ForexSelling>([\d.]+)</)[1]), tarih: yil + '-' + ay + '-' + gun }
+    if (!kurGecerli(kur)) throw Error('Kur bozuk.')
+    return kur
+  } catch (hata) {
+    console.warn('Dolar kuru alınamadı: ' + hata.message)
+    return null
+  }
+}
+
 async function eskiListe(klasor, bugun) {
   const ilk = await json(klasor, 'ilk')
   if (ilk?.surum !== 1 || ilk.ulke !== 'TR' || ilk.para !== 'USD' ||
@@ -163,7 +182,7 @@ async function eskiListe(klasor, bugun) {
     for (const [id] of oyunlar) kimlikler.add(id)
   }
   if (kimlikler.size !== ilk.toplam) throw Error('Eski listede yinelenen oyun var.')
-  return { baslangic: ilk.baslangic, son }
+  return { baslangic: ilk.baslangic, son, kur: kurGecerli(ilk.kur) ? ilk.kur : null }
 }
 
 function kayitGecerli(oyun, uzunluk) {
@@ -244,7 +263,7 @@ export function guncelle({ gunler, oyunlar }, gelen, bugun) {
   return { gunler, oyunlar }
 }
 
-export async function topla(eskiKlasor, yeniKlasor, { istek, bekleme, tarih = new Date() } = {}) {
+export async function topla(eskiKlasor, yeniKlasor, { istek, bekleme, tarih = new Date(), dolar = null } = {}) {
   if (!eskiKlasor || !yeniKlasor || yeniKlasor === '-') {
     throw Error('Kullanım: node topla.mjs <eskiVeriKlasoru|-> <yeniVeriKlasoru>')
   }
@@ -303,6 +322,7 @@ export async function topla(eskiKlasor, yeniKlasor, { istek, bekleme, tarih = ne
     throw Error('Oyun geçmişi %10’dan fazla küçüldü.')
   }
 
+  const kur = dolar ?? eski?.kur
   const toplam = liste.length
   const dilim = Math.ceil(toplam / 10000)
   for (let i = 0; i < dilim; i++) {
@@ -310,7 +330,7 @@ export async function topla(eskiKlasor, yeniKlasor, { istek, bekleme, tarih = ne
   }
   dosyalar.set('ilk', JSON.stringify({
     surum: 1, guncel, para: 'USD', ulke: 'TR', baslangic: eski?.baslangic ?? bugun,
-    toplam, dilim, oyunlar: liste.slice(0, 120)
+    toplam, dilim, ...(kur && { kur }), oyunlar: liste.slice(0, 120)
   }))
 
   // Tüm denetimler tamamlanana kadar diske dokunma.
@@ -324,7 +344,7 @@ export async function topla(eskiKlasor, yeniKlasor, { istek, bekleme, tarih = ne
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argumanlar = process.argv.slice(2)
   const [eski, yeni] = argumanlar.length === 2 ? argumanlar : []
-  topla(eski, yeni).then(console.log).catch(hata => {
+  dolarKuru().then(dolar => topla(eski, yeni, { dolar })).then(console.log).catch(hata => {
     console.error(hata.message)
     process.exitCode = 1
   })
